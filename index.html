@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EventSphere Elite</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+
+<script>
+(function(){
+    emailjs.init("38vUOIse93VMn5XWL");
+})();
+</script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif}
+body{background:#000;color:#fff}
+header{display:flex;justify-content:space-between;align-items:center;padding:15px 30px}
+.logo{font-size:24px;font-weight:700;color:#22c55e;cursor:pointer}
+.greeting{color:#86efac}
+.menu button{margin-left:10px;padding:8px 14px;border:none;border-radius:20px;cursor:pointer}
+.btn-blue{background:#1e3a8a;color:#93c5fd}
+.btn-pink{background:#3b0764;color:#f9a8d4}
+.btn-green{background:#022c22;color:#86efac}
+.hero{height:35vh;display:flex;justify-content:center;align-items:center;background:linear-gradient(135deg,#022c22,#3b0764,#1e3a8a)}
+.hero h1{font-size:42px}
+.container{max-width:1100px;margin:auto;padding:30px;display:none}
+.active{display:block !important}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:25px}
+.card{background:#020617;border-radius:18px;overflow:hidden;cursor:pointer;transition:.3s;border:1px solid #1e293b}
+.card:hover{transform:translateY(-6px);border-color:#22c55e}
+.card img{width:100%;height:170px;object-fit:cover}
+.card-content{padding:15px}
+.tag{background:#022c22;color:#22c55e;padding:5px 10px;border-radius:10px;display:inline-block;margin:5px 0}
+button.action{padding:12px 15px;border:none;border-radius:20px;background:linear-gradient(90deg,#22c55e,#4ade80);cursor:pointer;width:100%;font-weight:bold;margin-top:10px}
+input,textarea{width:100%;padding:10px;margin:5px 0;border-radius:10px;border:none;background:#0f172a;color:#fff}
+.admin-card{background:#020617;padding:15px;margin-top:10px;border-radius:10px;border:1px solid #334155}
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="logo" onclick="show('home')">🚀 EventSphere</div>
+<div class="greeting" id="greet"></div>
+<div class="menu">
+<button class="btn-blue" onclick="show('login')">Login</button>
+<button class="btn-pink" onclick="signupPrompt()">Signup</button>
+<button class="btn-green" onclick="logout()">Logout</button>
+</div>
+</header>
+
+<div class="hero"><h1>Elite Events</h1></div>
+
+<div class="container active" id="home">
+<h2>Upcoming Events</h2>
+<div class="grid" id="eventGrid"></div>
+</div>
+
+<div class="container" id="details"></div>
+
+<div class="container" id="login">
+<h2>Login</h2>
+<input id="userInp" placeholder="Email">
+<input id="passInp" type="password" placeholder="Password">
+<button class="action" onclick="login()">Login</button>
+</div>
+
+<div class="container" id="admin">
+<h2>Admin Panel</h2>
+
+<div style="background:#1e3a8a;padding:20px;border-radius:15px;margin-bottom:20px">
+
+<input id="title" placeholder="Title">
+<input id="tagline" placeholder="Tagline">
+<input id="date" type="date">
+<input id="start" type="time">
+<input id="end" type="time">
+<input id="fees" placeholder="Fees">
+<input id="venue" placeholder="Venue">
+<input id="poster" placeholder="Poster URL">
+<input id="upi" placeholder="UPI ID">
+
+<textarea id="desc" placeholder="Description (use line breaks)"></textarea>
+<input id="attend" placeholder="Who can attend">
+<textarea id="benefits" placeholder="Benefits (one per line)"></textarea>
+<input id="contact" placeholder="Contact details">
+
+<button class="action" onclick="addEvent()">Add Event</button>
+</div>
+
+<div id="adminList"></div>
+</div>
+
+<script>
+
+let events = JSON.parse(localStorage.getItem('events')) || [];
+let users = JSON.parse(localStorage.getItem('users')) || {};
+let currentUser = localStorage.getItem('user');
+
+function save(){
+localStorage.setItem('events',JSON.stringify(events));
+localStorage.setItem('users',JSON.stringify(users));
+}
+
+function show(id){
+document.querySelectorAll('.container').forEach(c=>c.classList.remove('active'));
+document.getElementById(id).classList.add('active');
+window.scrollTo(0,0);
+}
+
+function signupPrompt(){
+let n=prompt("Name:");
+let e=prompt("Email:");
+let p=prompt("Password:");
+if(n&&e&&p){
+users[e]={name:n,password:p};
+save();
+alert("Signup Done!");
+}
+}
+
+function login(){
+let e=userInp.value;
+let p=passInp.value;
+
+if(e==="admin"&&p==="1234"){currentUser=e;show('admin');renderAdmin();}
+else if(users[e]&&users[e].password===p){currentUser=e;show('home');}
+else{alert("Check details");}
+
+localStorage.setItem('user',currentUser);
+updateGreeting();
+renderEvents();
+}
+
+function logout(){
+currentUser=null;
+localStorage.removeItem('user');
+updateGreeting();
+show('home');
+renderEvents();
+}
+
+function updateGreeting(){
+greet.innerText=currentUser?"Hi, "+(users[currentUser]?.name||"Admin"):"";
+}
+
+function renderEvents(){
+eventGrid.innerHTML='';
+
+events.forEach((e,i)=>{
+
+let isRegistered = e.registeredUsers && e.registeredUsers.includes(currentUser);
+
+eventGrid.innerHTML+=`
+<div class='card' onclick='openDetails(${i})'>
+<img src='${e.poster}'>
+
+<div class='card-content'>
+<h3>${e.title}</h3>
+<div class='tag'>${e.tagline}</div>
+<p>${e.date}</p>
+
+${isRegistered ? "<p style='color:#22c55e;font-weight:bold'>✔ Registered</p>" : ""}
+
+</div>
+</div>`;
+});
+}
+
+function openDetails(i){
+let e=events[i];
+
+let isRegistered = e.registeredUsers && e.registeredUsers.includes(currentUser);
+
+let paymentHTML = "";
+
+// ❌ hide payment if already registered
+if(e.fees && e.upi && !isRegistered){
+let upiStr=`upi://pay?pa=${e.upi}&pn=EventSphere&am=${e.fees}&cu=INR`;
+let qr=`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiStr)}`;
+
+paymentHTML = `
+<div style="background:#020617;padding:20px;border-radius:15px">
+<p>Pay to: ${e.upi}</p>
+<img src="${qr}" style="width:150px;background:#fff;padding:5px;margin:10px 0">
+<input id="utr" placeholder="UTR ID">
+<input type="file" id="proof">
+<button class="action" onclick="submitPay(${i})">Submit Registration</button>
+</div>`;
+}
+
+// ✅ CONDITION ADDED (only show if both exist)
+if(e.fees && e.upi){
+let upiStr=`upi://pay?pa=${e.upi}&pn=EventSphere&am=${e.fees}&cu=INR`;
+let qr=`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiStr)}`;
+
+paymentHTML = `
+<div style="background:#020617;padding:20px;border-radius:15px">
+<p>Pay to: ${e.upi}</p>
+<img src="${qr}" style="width:150px;background:#fff;padding:5px;margin:10px 0">
+<input id="utr" placeholder="UTR ID">
+<input type="file" id="proof">
+<button class="action" onclick="submitPay(${i})">Submit Registration</button>
+</div>`;
+}
+
+details.innerHTML=`
+
+<h1>${e.title}</h1>
+
+<img src="${e.poster}" style="width:100%;border-radius:15px;margin-bottom:20px">
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px">
+<div style="background:#022c22;border:1px solid #22c55e;padding:15px;border-radius:12px;text-align:center">
+<b>Date</b><br>${e.date}
+</div>
+<div style="background:#3b0764;border:1px solid #a855f7;padding:15px;border-radius:12px;text-align:center">
+<b>Time</b><br>${e.start} - ${e.end}
+</div>
+<div style="background:#1e3a8a;border:1px solid #2563eb;padding:15px;border-radius:12px;text-align:center">
+<b>Location</b><br>${e.venue}
+</div>
+<div style="background:#022c22;border:1px solid #14b8a6;padding:15px;border-radius:12px;text-align:center">
+<b>Fees</b><br>${e.fees ? "₹"+e.fees : "Free"}
+</div>
+</div>
+
+<div style="background:#3b0764;padding:20px;border-radius:15px;margin-bottom:15px">
+<h3>Description</h3>
+<p>${(e.desc||"").replace(/\n/g,"<br>")}</p>
+</div>
+
+<div style="background:#020617;padding:15px;border-radius:15px;margin-bottom:15px">
+<h3>Who can attend</h3>
+<p>${e.attend||""}</p>
+</div>
+
+<div style="background:#022c22;padding:15px;border-radius:15px;margin-bottom:15px">
+<h3>Benefits</h3>
+<p>${(e.benefits||"").replace(/\n/g,"<br>")}</p>
+</div>
+
+<div style="background:#022c22;padding:15px;border-radius:15px;margin-bottom:20px">
+<h3>Contact</h3>
+<p>${e.contact||""}</p>
+</div>
+
+${paymentHTML}
+${isRegistered ? `
+<button class="action" style="margin-top:20px;background:#2563eb">
+🎉 Welcome to ${e.title}
+</button>
+` : ""}
+`;
+
+show('details');
+}
+
+function submitPay(i){
+if(!currentUser) return alert("Login first");
+
+let utr=document.getElementById("utr").value;
+let file=document.getElementById("proof").files[0];
+
+if(!utr||!file) return alert("Enter all details");
+
+let reader=new FileReader();
+reader.onload=function(){
+
+if(!events[i].pending) events[i].pending=[];
+events[i].pending.push({user:currentUser,utr:utr,proof:reader.result});
+
+// ✅ mark as registered (temporary until approval)
+if(!events[i].registeredUsers) events[i].registeredUsers=[];
+if(!events[i].registeredUsers.includes(currentUser)){
+events[i].registeredUsers.push(currentUser);
+}
+
+save();
+
+// ✅ NEW MESSAGE
+alert("✅ Thank you for registering!\nYou will receive a confirmation email after approval.");
+
+show('home');
+renderEvents();
+
+};
+reader.readAsDataURL(file);
+}
+
+function renderAdmin(){
+adminList.innerHTML='';
+events.forEach((e,i)=>{
+let card=`<div class="admin-card"><b>${e.title}</b>`;
+
+if(e.pending){
+e.pending.forEach(p=>{
+card+=`<div>${p.user} 
+<button onclick="approveUser(${i}, '${p.user}')">
+Approve & Send Email
+</button>
+</div>`;
+});
+}
+
+// delete button (keep it)
+card+=`<button class="action" onclick="deleteEvent(${i})" style="margin-top:10px;background:#ef4444">
+Delete Event
+</button>`;
+
+adminList.innerHTML+=card+`</div>`;
+});
+}
+function approveUser(eventIdx, userEmail){
+let e = events[eventIdx];
+
+if(!e.registrations) e.registrations = [];
+e.registrations.push(userEmail);
+
+// remove from pending
+e.pending = e.pending.filter(p => p.user !== userEmail);
+
+save();
+renderAdmin();
+
+// ✅ FULL EMAILJS RESTORED
+const templateParams = {
+to_email: userEmail,
+to_name: users[userEmail] ? users[userEmail].name : "Attendee",
+event_name: e.title,
+message: "Your registration is confirmed for " + e.title
+};
+
+emailjs.send("service_yci2p5c", "template_d17lh68", templateParams)
+.then(() => alert("Email Sent Successfully ✅"))
+.catch(err => {
+console.log(err);
+alert("Email Failed ❌ Check console");
+});
+}
+
+function deleteEvent(i){
+if(confirm("Are you sure you want to delete this event?")){
+events.splice(i,1);
+save();
+renderEvents();
+renderAdmin();
+}
+}
+
+function addEvent(){
+events.push({
+title:title.value,
+tagline:tagline.value,
+date:date.value,
+start:start.value,
+end:end.value,
+venue:venue.value,
+fees:fees.value,
+upi:upi.value,
+poster:poster.value,
+desc:desc.value,
+attend:attend.value,
+benefits:benefits.value,
+contact:contact.value,
+registrations:[],
+pending:[]
+});
+save();
+renderEvents();
+renderAdmin();
+}
+
+updateGreeting();
+renderEvents();
+
+</script>
+
+</body>
+</html>
